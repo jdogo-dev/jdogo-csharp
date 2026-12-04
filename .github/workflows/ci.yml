@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: .NET ${{ matrix.dotnet }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dotnet: '8.0'
+            tfm: net8.0
+          - dotnet: '10.0'
+            tfm: net10.0
+    steps:
+      # The shared fixtures come from the 'spec' submodule (jdogo-spec is public, so no token is needed).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          # The library targets net8.0; the newer SDK also builds it and runs the tests on its own runtime.
+          dotnet-version: |
+            8.0.x
+            ${{ matrix.dotnet }}.x
+      - name: Format
+        run: dotnet format JDogo.sln --verify-no-changes
+      - name: Build (warnings are errors)
+        run: dotnet build JDogo.sln -c Release -p:TestTargetFramework=${{ matrix.tfm }}
+      - name: Test (every shared codec vector, unit and random round-trip tests)
+        run: dotnet test tests/JDogo.Tests -c Release --no-build -p:TestTargetFramework=${{ matrix.tfm }} --collect:"XPlat Code Coverage"
+      - name: Bench and fuzz bridge smoke test
+        run: |
+          dotnet tools/JDogo.Bench/bin/Release/net8.0/jdogo-bench.dll spec/fixtures/conformance_encode_vectors.json "$RUNNER_TEMP/bench.json"
+          cat "$RUNNER_TEMP/bench.json"
+          echo '["[{\"id\":1,\"name\":\"Ana\"},{\"id\":2,\"name\":\"Bo\"}]", null]' > "$RUNNER_TEMP/in.json"
+          dotnet tools/JDogo.FuzzBridge/bin/Release/net8.0/jdogo-fuzzbridge.dll encode "$RUNNER_TEMP/in.json" "$RUNNER_TEMP/out.json"
+          grep -q '"text":"@id,name\\n1,Ana\\n2,Bo"' "$RUNNER_TEMP/out.json"
+      - name: Pack
+        if: matrix.dotnet == '8.0'
+        run: dotnet pack src/JDogo -c Release --no-build -o "$RUNNER_TEMP/pkg"

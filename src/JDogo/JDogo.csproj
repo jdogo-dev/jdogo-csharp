@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>JDogo</RootNamespace>
+    <AssemblyName>JDogo</AssemblyName>
+    <PackageId>JDogo</PackageId>
+    <Version>2.4.0</Version>
+    <Authors>JDogo contributors</Authors>
+    <Description>JDogo, a compact, lossless text format for JSON-like data, made for LLM prompts and APIs. The codec for JDogo spec 2.3.0: compact, readable and typed encoders and the default reader.</Description>
+    <PackageTags>jdogo;json;llm;prompt;serialization;tokens</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/jdogo-dev/jdogo-csharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jdogo-dev/jdogo-csharp</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>false</IsTrimmable>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="JDogo.Tests" />
+  </ItemGroup>
+
+</Project>
