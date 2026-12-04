@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{99A9DCB2-828A-4BC8-859D-46309BA3FA09}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JDogo", "src\JDogo\JDogo.csproj", "{1FD1B58B-907F-42C4-83E7-751667AD0B71}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{19AE99F0-D015-4CEF-B640-17AD2569C305}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JDogo.Tests", "tests\JDogo.Tests\JDogo.Tests.csproj", "{0FE2B534-669A-4988-B16F-60FEF37E53C1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{F744C615-8E97-4E41-B9DA-7A87E9C1F9B1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JDogo.FuzzBridge", "tools\JDogo.FuzzBridge\JDogo.FuzzBridge.csproj", "{14674711-3296-43A3-8E85-E7D08A62CF61}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JDogo.Bench", "tools\JDogo.Bench\JDogo.Bench.csproj", "{E9794533-6067-415A-8F33-B881965EF6E2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1FD1B58B-907F-42C4-83E7-751667AD0B71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1FD1B58B-907F-42C4-83E7-751667AD0B71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1FD1B58B-907F-42C4-83E7-751667AD0B71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1FD1B58B-907F-42C4-83E7-751667AD0B71}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0FE2B534-669A-4988-B16F-60FEF37E53C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0FE2B534-669A-4988-B16F-60FEF37E53C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0FE2B534-669A-4988-B16F-60FEF37E53C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0FE2B534-669A-4988-B16F-60FEF37E53C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{14674711-3296-43A3-8E85-E7D08A62CF61}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{14674711-3296-43A3-8E85-E7D08A62CF61}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{14674711-3296-43A3-8E85-E7D08A62CF61}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{14674711-3296-43A3-8E85-E7D08A62CF61}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E9794533-6067-415A-8F33-B881965EF6E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E9794533-6067-415A-8F33-B881965EF6E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E9794533-6067-415A-8F33-B881965EF6E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E9794533-6067-415A-8F33-B881965EF6E2}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{1FD1B58B-907F-42C4-83E7-751667AD0B71} = {99A9DCB2-828A-4BC8-859D-46309BA3FA09}
+		{0FE2B534-669A-4988-B16F-60FEF37E53C1} = {19AE99F0-D015-4CEF-B640-17AD2569C305}
+		{14674711-3296-43A3-8E85-E7D08A62CF61} = {F744C615-8E97-4E41-B9DA-7A87E9C1F9B1}
+		{E9794533-6067-415A-8F33-B881965EF6E2} = {F744C615-8E97-4E41-B9DA-7A87E9C1F9B1}
+	EndGlobalSection
+EndGlobal
