@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v3.0.0 (unreleased)
+
+The first release, with the 3.0 names that every JDogo SDK shares. It implements spec 2.3.1 and writes the same bytes as the Java, Python, TypeScript, Go, Dart, Swift and Rust SDKs.
+
+- **`Encode` takes a mode:** `new EncodeOptions { Mode = JDogoMode.Readable }` or `JDogoMode.Typed`; `Compact` is the default. An unknown mode, or `TimeDeltas` with another mode, throws an `ArgumentException`.
+- **`Decode` reads everything** (typed JDogo, documents, any JSON, and JDogo 1.x when the text carries a 1.x marker), as `decode` does in every SDK; `Deserialize<T>` uses it. `Read` and `EncodeTyped` remain, `[Obsolete]`, until 3.1. `new DecodeOptions { DocumentOnly = true }` keeps 2.x `Decode`: documents and JSON only.
+- `SpecVersion` is `2.3.1` (it said 2.3.0). Tests run the shared 3.0 API vectors (`spec/fixtures/api_vectors.json`, 56 cases); the spec submodule moves to jdogo-spec 75f9119.
+- CI reads the private `jdogo-spec` with the `SUBMODULES_TOKEN` secret.
 
 Spec 2.3.1 (round trips), in step with Java and the other SDKs: every value now reads back as written.
 
@@ -10,9 +17,7 @@ Spec 2.3.1 (round trips), in step with Java and the other SDKs: every value now 
 - Rule 7.4: record lines write a fraction with its leading zero (`0.5`, `-0.25`), so it reads back as a number, not text.
 - Tests read the new shared `round_trip_vectors.json`; the spec submodule moves to jdogo-spec 7c1e39e.
 
-## v2.4.0 (unreleased)
-
-First release, in step with JDogo 2.4.0 for Python, TypeScript, Go, Dart and Swift and 2.4.1 for Java.
+The codec, built as v2.4.0 and never published:
 
 - The codec for JDogo spec 2.3.0: `JDogoCodec.Encode` (compact, with `EncodeOptions.TimeDeltas` for spec 2.2 time columns), `EncodeReadable` (with `ReadableOptions.Question` and `DenseRows`), `EncodeTyped`, `EncodeValue`, `Decode`, `Read` (typed JDogo and the JDogo 1.x reader as the spec requires) and `Deserialize<T>`.
 - `JDogoObject`, an ordered `IDictionary<string, object?>`; integers beyond 64 bits as `BigInteger`; any object System.Text.Json can serialize is accepted by the encoders.

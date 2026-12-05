@@ -25,11 +25,13 @@ jobs:
           - dotnet: '10.0'
             tfm: net10.0
     steps:
-      # The shared fixtures come from the 'spec' submodule (jdogo-spec is public, so no token is needed).
+      # The shared fixtures come from the 'spec' submodule. jdogo-spec is private, so the checkout uses the
+      # SUBMODULES_TOKEN secret (read access to jdogo-spec).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
           persist-credentials: false
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           # The library targets net8.0; the newer SDK also builds it and runs the tests on its own runtime.
