@@ -111,14 +111,14 @@ public class RandomRoundTripTests
                 JDogoCodec.Encode(v, new EncodeOptions { TimeDeltas = true }),
                 JDogoCodec.EncodeReadable(v),
                 JDogoCodec.EncodeReadable(v, new ReadableOptions { DenseRows = true, Question = "Is ORD-1003 here?" }),
-                JDogoCodec.EncodeTyped(v),
+                JDogoCodec.Encode(v, new EncodeOptions { Mode = JDogoMode.Typed }),
                 JDogoCodec.EncodeValue(v),
             })
             {
                 object? back;
                 try
                 {
-                    back = JDogoCodec.Read(text);
+                    back = JDogoCodec.Decode(text);
                 }
                 catch (JDogoException e)
                 {
@@ -149,7 +149,7 @@ public class RandomRoundTripTests
             {
                 0 => JDogoCodec.Encode(v, new EncodeOptions { TimeDeltas = true }),
                 1 => JDogoCodec.EncodeReadable(v),
-                _ => JDogoCodec.EncodeTyped(v),
+                _ => JDogoCodec.Encode(v, new EncodeOptions { Mode = JDogoMode.Typed }),
             }).ToCharArray().ToList();
             for (var m = 1 + r.Next(3); m > 0; m--)
             {
@@ -168,7 +168,7 @@ public class RandomRoundTripTests
                 }
             }
             var mutated = new string(text.ToArray());
-            foreach (var read in new Func<string, object?>[] { t => JDogoCodec.Read(t), t => JDogoCodec.Decode(t) })
+            foreach (var read in new Func<string, object?>[] { t => JDogoCodec.Decode(t) })
             {
                 object? got;
                 try

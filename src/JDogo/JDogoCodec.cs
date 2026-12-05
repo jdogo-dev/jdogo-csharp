@@ -2,13 +2,29 @@ using System.Text.Json;
 
 namespace JDogo;
 
-/// <summary>Options for <see cref="JDogoCodec.Encode"/> and <see cref="JDogoCodec.EncodeTyped"/>.</summary>
+/// <summary>The form <see cref="JDogoCodec.Encode"/> writes, the same three in every JDogo SDK.</summary>
+public enum JDogoMode
+{
+    /// <summary>The smallest lossless text (the default).</summary>
+    Compact,
+
+    /// <summary>Full key names and values, for logs and prompts (<see cref="JDogoCodec.EncodeReadable"/> without its options).</summary>
+    Readable,
+
+    /// <summary>The compact text after a <c>!JDOGO/2 @doc</c> line.</summary>
+    Typed,
+}
+
+/// <summary>Options for <see cref="JDogoCodec.Encode"/>.</summary>
 public sealed record EncodeOptions
 {
+    /// <summary>The form to write (default <see cref="JDogoMode.Compact"/>).</summary>
+    public JDogoMode Mode { get; init; }
+
     /// <summary>
     /// Write columns of canonical UTC timestamps (<c>2026-11-01T08:05:51Z</c>, or with exactly three fraction
     /// digits) as <c>+t</c> / <c>+t3</c> differences (spec 2.2). Readers that only know spec 2.1 reject such
-    /// documents, so turn it on once every reader is on 2.2.
+    /// documents, so turn it on once every reader is on 2.2. Works with <see cref="JDogoMode.Compact"/> only.
     /// </summary>
     public bool TimeDeltas { get; init; }
 }
@@ -31,11 +47,17 @@ public sealed record DecodeOptions
 
     /// <summary>How many items one list or table may hold (default 100,000).</summary>
     public int MaxCollection { get; init; } = JDogoCodec.MaxCollection;
+
+    /// <summary>
+    /// Read compact and readable documents and JSON only, as <see cref="JDogoCodec.Decode"/> did in 2.x: typed
+    /// and 1.x text throw <see cref="JDogoSyntaxException"/>. For input that must be a document.
+    /// </summary>
+    public bool DocumentOnly { get; init; }
 }
 
 /// <summary>
 /// Reads and writes JDogo, a compact, lossless text format for JSON-like data, aimed at LLM prompts and APIs.
-/// Implements JDogo spec 2.3.0 and writes the same bytes as the Java, Python, TypeScript, Go, Dart and Swift SDKs
+/// Implements JDogo spec 2.3.1 and writes the same bytes as the Java, Python, TypeScript, Go, Dart and Swift SDKs
 /// on every shared conformance vector.
 /// </summary>
 /// <remarks>
@@ -49,7 +71,7 @@ public sealed record DecodeOptions
 public static class JDogoCodec
 {
     /// <summary>The JDogo specification this library implements.</summary>
-    public const string SpecVersion = "2.3.0";
+    public const string SpecVersion = "2.3.1";
 
     /// <summary>
     /// The default nesting limit of the readers, the same in every SDK. The encoders refuse values nested deeper,
@@ -63,21 +85,39 @@ public static class JDogoCodec
     // ------------------------------------------------------------------ writing
 
     /// <summary>
-    /// The compact JDogo document for <paramref name="value"/>: the lossless default format, the same bytes the
-    /// other SDKs write. <see cref="Read"/> or <see cref="Decode"/> gives the value back.
+    /// The JDogo text for <paramref name="value"/>, by default the compact document: the lossless default format,
+    /// the same bytes the other SDKs write. <see cref="EncodeOptions.Mode"/> picks <see cref="JDogoMode.Readable"/>
+    /// or <see cref="JDogoMode.Typed"/>. <see cref="Decode"/> gives the value back.
     /// </summary>
     /// <exception cref="JDogoLimitException">The value nests deeper than <see cref="MaxDepth"/>.</exception>
-    /// <exception cref="ArgumentException">The value holds a type that cannot be encoded.</exception>
+    /// <exception cref="ArgumentException">The value holds a type that cannot be encoded, the mode is unknown, or
+    /// <see cref="EncodeOptions.TimeDeltas"/> is set with a mode other than <see cref="JDogoMode.Compact"/>.</exception>
     public static string Encode(object? value, EncodeOptions? options = null)
     {
+        var mode = options?.Mode ?? JDogoMode.Compact;
+        var timeDeltas = options?.TimeDeltas ?? false;
+        if (!Enum.IsDefined(mode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), mode, "unknown mode: use Compact, Readable or Typed");
+        }
+        if (timeDeltas && mode != JDogoMode.Compact)
+        {
+            throw new ArgumentException("TimeDeltas works with JDogoMode.Compact only", nameof(options));
+        }
         var n = Values.Normalize(value, 0, MaxDepth);
-        return Encoder.EncodeCompact(n, options?.TimeDeltas ?? false);
+        return mode switch
+        {
+            JDogoMode.Readable => Readable.Encode(n, "", false),
+            JDogoMode.Typed => n == null ? Legacy.TypedV1Header + "\nnull" : Legacy.TypedDocMarker + "\n" + Encoder.EncodeCompact(n, false),
+            _ => Encoder.EncodeCompact(n, timeDeltas),
+        };
     }
 
     /// <summary>
     /// Typed JDogo: the line <c>!JDOGO/2 @doc</c> followed by the compact document. null is written as
     /// <c>!JDOGO/2 @mode TYPED</c> and a line <c>null</c>, as Java writes it.
     /// </summary>
+    [Obsolete("Use Encode(value, new EncodeOptions { Mode = JDogoMode.Typed }). Kept until 3.1.")]
     public static string EncodeTyped(object? value, EncodeOptions? options = null)
     {
         var n = Values.Normalize(value, 0, MaxDepth);
@@ -109,31 +149,21 @@ public static class JDogoCodec
     // ------------------------------------------------------------------ reading
 
     /// <summary>
-    /// Reads a JDogo document, which includes any JSON text. Empty or whitespace-only text reads as null. Text that
-    /// is not a valid document throws <see cref="JDogoSyntaxException"/>; Decode never falls back to a looser
-    /// reading. Use <see cref="Read"/> to also accept typed JDogo and text written by JDogo 1.x.
+    /// Reads JDogo text, the same in every JDogo SDK: compact, readable and typed (<c>!JDOGO/2</c>) text, any JSON,
+    /// and text written by JDogo 1.x when it is not a valid document and carries a 1.x marker (spec 2.1 section 10).
+    /// A byte-order mark is ignored and empty or whitespace-only text reads as null. Decode never makes up values.
     /// </summary>
-    /// <exception cref="JDogoSyntaxException">The text is not a valid document.</exception>
+    /// <exception cref="JDogoSyntaxException">The text is not valid JDogo.</exception>
     /// <exception cref="JDogoLimitException">The document nests too deeply or holds too many items.</exception>
     public static object? Decode(string text, DecodeOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         options ??= DefaultDecode;
-        return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection);
-    }
-
-    /// <summary>
-    /// The default reader (spec 2.1 section 10): it ignores a byte-order mark, reads typed JDogo
-    /// (<c>!JDOGO/2</c>) and documents, and reads text as JDogo 1.x only when it is not a valid document and carries
-    /// a 1.x marker. Anything else that does not parse throws the document reader's error.
-    /// </summary>
-    /// <exception cref="JDogoSyntaxException">The text is not valid JDogo.</exception>
-    /// <exception cref="JDogoLimitException">The document nests too deeply or holds too many items.</exception>
-    public static object? Read(string text, DecodeOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        options ??= DefaultDecode;
-        if (text.StartsWith('﻿'))
+        if (options.DocumentOnly)
+        {
+            return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection);
+        }
+        if (text.StartsWith('\uFEFF'))
         {
             text = text[1..];
         }
@@ -152,12 +182,16 @@ public static class JDogoCodec
         }
     }
 
+    /// <summary><see cref="Decode"/>, under its 2.x name.</summary>
+    [Obsolete("Use Decode, which reads the same text since 3.0. Kept until 3.1.")]
+    public static object? Read(string text, DecodeOptions? options = null) => Decode(text, options);
+
     /// <summary>
-    /// Reads <paramref name="text"/> as <see cref="Read"/> does and converts the result to <typeparamref name="T"/>
+    /// Reads <paramref name="text"/> as <see cref="Decode"/> does and converts the result to <typeparamref name="T"/>
     /// with System.Text.Json, as JsonSerializer would convert the equivalent JSON.
     /// </summary>
     public static T? Deserialize<T>(string text, DecodeOptions? options = null, JsonSerializerOptions? jsonOptions = null) =>
-        JsonSerializer.Deserialize<T>(ToJson(Read(text, options)), jsonOptions);
+        JsonSerializer.Deserialize<T>(ToJson(Decode(text, options)), jsonOptions);
 
     private static readonly DecodeOptions DefaultDecode = new();
 

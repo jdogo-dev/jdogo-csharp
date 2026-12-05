@@ -1,3 +1,4 @@
+#pragma warning disable CS0618 // also exercises the 2.x names (Read, EncodeTyped), kept until 3.1
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -333,6 +334,6 @@ public class CodecTests
         Assert.Equal("[]", JDogoCodec.ToJson(JDogoCodec.FromJson("[ ]")));
         Assert.Throws<FormatException>(() => JDogoCodec.FromJson(new string('[', 1002) + new string(']', 1002)));
         Assert.Throws<FormatException>(() => JDogoCodec.FromJson("1e999"));
-        Assert.Equal("2.3.0", JDogoCodec.SpecVersion);
+        Assert.Equal("2.3.1", JDogoCodec.SpecVersion);
     }
 }
