@@ -1,0 +1,74 @@
+name: Release
+
+# Pushing a tag vX.Y.Z tests, packs and publishes that version of the JDogo package to NuGet.
+# Needs the NUGET_API_KEY secret (a nuget.org API key scoped to push the JDogo package).
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The shared fixtures: jdogo-spec at the commit the 'spec' submodule pins. jdogo-spec is private, so this
+      # step uses SUBMODULES_TOKEN, which needs read access to jdogo-spec only.
+      - name: Spec commit
+        id: spec
+        shell: bash
+        run: echo "sha=$(git ls-tree HEAD spec | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jdogo-dev/jdogo-spec
+          ref: ${{ steps.spec.outputs.sha }}
+          path: spec
+          token: ${{ secrets.SUBMODULES_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - name: Check the tag matches the package version
+        run: |
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/JDogo/JDogo.csproj)"
+          [ "$VERSION" = "${GITHUB_REF_NAME#v}" ] || { echo "Tag $GITHUB_REF_NAME does not match <Version> $VERSION"; exit 1; }
+      - name: Test
+        run: dotnet test -c Release
+      - name: Pack
+        run: dotnet pack src/JDogo/JDogo.csproj -c Release -o dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to NuGet
+    needs: build
+    runs-on: ubuntu-latest
+    # Publishing runs in the "release" environment: add required reviewers there so every release waits
+    # for an approval, and keep the registry key as an environment secret.
+    environment: release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - name: Push
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        # --skip-duplicate: a re-run of a release that already reached NuGet does not fail
+        run: dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
