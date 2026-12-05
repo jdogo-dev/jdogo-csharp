@@ -25,13 +25,22 @@ jobs:
           - dotnet: '10.0'
             tfm: net10.0
     steps:
-      # The shared fixtures come from the 'spec' submodule. jdogo-spec is private, so the checkout uses the
-      # SUBMODULES_TOKEN secret (read access to jdogo-spec).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
           persist-credentials: false
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      # The shared fixtures: jdogo-spec at the commit the 'spec' submodule pins. jdogo-spec is private, so this
+      # step uses SUBMODULES_TOKEN, which needs read access to jdogo-spec only.
+      - name: Spec commit
+        id: spec
+        shell: bash
+        run: echo "sha=$(git ls-tree HEAD spec | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jdogo-dev/jdogo-spec
+          ref: ${{ steps.spec.outputs.sha }}
+          path: spec
+          token: ${{ secrets.SUBMODULES_TOKEN }}
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           # The library targets net8.0; the newer SDK also builds it and runs the tests on its own runtime.
