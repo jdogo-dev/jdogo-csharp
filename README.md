@@ -11,7 +11,7 @@ JDogo is a compact, lossless text format for JSON-like data, made for LLM prompt
 
 `id+` stores each id as the difference from the one above.
 
-This package implements **JDogo spec 2.3.0**. It writes the same bytes as the [Python](https://github.com/jdogo-dev/jdogo-python), [TypeScript](https://github.com/jdogo-dev/jdogo-js), [Java](https://github.com/jdogo-dev/jdogo-java), [Go](https://github.com/jdogo-dev/jdogo-go), [Dart](https://github.com/jdogo-dev/jdogo-dart) and [Swift](https://github.com/jdogo-dev/jdogo-swift) SDKs on every shared vector in [jdogo-spec](https://github.com/jdogo-dev/jdogo-spec), and reads everything they write.
+This package implements **JDogo spec 2.3.1**. It writes the same bytes as the [Python](https://github.com/jdogo-dev/jdogo-python), [TypeScript](https://github.com/jdogo-dev/jdogo-js), [Java](https://github.com/jdogo-dev/jdogo-java), [Go](https://github.com/jdogo-dev/jdogo-go), [Dart](https://github.com/jdogo-dev/jdogo-dart) and [Swift](https://github.com/jdogo-dev/jdogo-swift) SDKs on every shared vector in [jdogo-spec](https://github.com/jdogo-dev/jdogo-spec), and reads everything they write.
 
 ## Install
 
@@ -40,7 +40,7 @@ var back = JDogoCodec.Deserialize<Order[]>(text); // equals the original orders
 To read without a target type, use `Read`. Objects come back as `JDogoObject`, which keeps its keys in the order they were written and implements `IDictionary<string, object?>` and `IReadOnlyDictionary<string, object?>`:
 
 ```csharp
-var rows = (List<object?>)JDogoCodec.Read(text)!;
+var rows = (List<object?>)JDogoCodec.Decode(text)!;
 foreach (JDogoObject order in rows)
 {
     long id = (long)order["Id"]!;            // whole numbers are long
@@ -57,15 +57,16 @@ var row = new JDogoObject { ["id"] = 1, ["name"] = "Ana" }; // or JDogoObject.Of
 |---|---|---|
 | `Encode(v)` | The compact document: column differences (`id+`), dictionaries (`status@a;b`), shared prefixes and suffixes (`email$@example.com`), constants (`n=42`), ditto marks (`^`). The default, lossless format. | 2.0, 2.3 |
 | `Encode(v, new EncodeOptions { TimeDeltas = true })` | The same, with columns of UTC timestamps stored as differences (`ts+t`, `ts+t3`). Readers on spec 2.1 reject them, so turn it on once every reader is on 2.2. | 2.2 |
-| `EncodeReadable(v)` | Readable JDogo: full keys and values, no differences or dictionaries; wide sparse rows as `@:` record lines. Larger, but easy to read in logs and prompts. `ReadableOptions { Question = q }` and `{ DenseRows = true }` match the other SDKs' prompt encoder. | 2.3 §3 |
-| `EncodeTyped(v)` | Typed JDogo: a line `!JDOGO/2 @doc`, then the compact document. | 2.0 §8 |
+| `Encode(v, new EncodeOptions { Mode = JDogoMode.Readable })` | Readable JDogo: full keys and values, no differences or dictionaries; wide sparse rows as `@:` record lines. Larger, but easy to read in logs and prompts. `ReadableOptions { Question = q }` and `{ DenseRows = true }` match the other SDKs' prompt encoder. | 2.3 §3 |
+| `Encode(v, new EncodeOptions { Mode = JDogoMode.Typed })` | Typed JDogo: a line `!JDOGO/2 @doc`, then the compact document. | 2.0 §8 |
 | `EncodeValue(v)` | One value on one line, readable on its own (a context value, a tool payload). | 2.1 §2 |
 
 | Method | Reads |
 |---|---|
-| `Read(text)` | The default reader (spec 2.1 §10): ignores a byte-order mark, reads typed JDogo and documents (which include any JSON), and falls back to the JDogo 1.x reader only when the text is not a valid document and carries a 1.x marker. |
-| `Decode(text)` | Documents and JSON only. |
-| `Deserialize<T>(text)` | `Read`, then converts the result as `JsonSerializer.Deserialize<T>` would convert the equivalent JSON. |
+| `Decode(text)` | Everything, as in every JDogo SDK (spec 2.1 §10): ignores a byte-order mark, reads compact, readable and typed JDogo and any JSON, and falls back to the JDogo 1.x reader only when the text is not a valid document and carries a 1.x marker. |
+| `Deserialize<T>(text)` | `Decode`, then converts the result as `JsonSerializer.Deserialize<T>` would convert the equivalent JSON. |
+
+The 3.0 names are the same in every JDogo SDK: `Encode` with a `Mode` and `Decode`. `Read` and `EncodeTyped` still work but are marked `[Obsolete]` until 3.1 (`Read` is now `Decode`). In 2.x `Decode` read documents and JSON only; it now also reads typed and 1.x text, and `new DecodeOptions { DocumentOnly = true }` keeps the 2.x behaviour. `EncodeReadable(v, new ReadableOptions { ... })` stays for the question and dense-row options. An unknown mode, or `TimeDeltas` with a mode other than `Compact`, throws an `ArgumentException`.
 
 Malformed text throws a `JDogoSyntaxException` with the offset (in UTF-16 units); readers never invent values such as nulls for missing cells. Documents nested deeper than 64 levels or with more than 100,000 items in one list throw a `JDogoLimitException` (change the limits with `new DecodeOptions { MaxDepth = ..., MaxCollection = ... }`). Both derive from `JDogoException`, and the readers throw nothing else, whatever the input. The encoders refuse values nested deeper than 64 levels, so they never write text a reader would reject.
 

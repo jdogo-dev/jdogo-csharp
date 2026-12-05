@@ -105,7 +105,7 @@ public class ConformanceTests
             var id = Get(vec, "id")?.ToString() ?? "";
             var data = Get(vec, "data");
             CheckEqual(failures, id, data, MustDecode(id, JDogoCodec.Encode(data)));
-            CheckEqual(failures, id + " (typed)", data, JDogoCodec.Read(JDogoCodec.EncodeTyped(data)));
+            CheckEqual(failures, id + " (typed)", data, JDogoCodec.Decode(JDogoCodec.Encode(data, new EncodeOptions { Mode = JDogoMode.Typed })));
         }
         AssertNone(failures);
     }
@@ -231,7 +231,7 @@ public class ConformanceTests
         var name = Str(c, "name");
         try
         {
-            var got = JDogoCodec.Read(Str(c, "text"));
+            var got = JDogoCodec.Decode(Str(c, "text"));
             if (wantError)
             {
                 failures.Add($"{name}: want an error, got {JDogoCodec.ToJson(got)}");
@@ -315,7 +315,7 @@ public class ConformanceTests
             CheckBytes(failures, $"{name} ({mode})", Str(c, "expected"), got);
             try
             {
-                CheckEqual(failures, name + " (read back)", value, JDogoCodec.Read(got));
+                CheckEqual(failures, name + " (read back)", value, JDogoCodec.Decode(got));
             }
             catch (JDogoException e)
             {
