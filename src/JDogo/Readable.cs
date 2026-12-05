@@ -593,7 +593,12 @@ internal sealed class Readable
             {
                 return Text.WriteRawString(s, inWrap);
             }
-            return Text.WriteRawString(s[f.Prefix.Length..(s.Length - f.Suffix.Length)], inWrap);
+            var mid = s[f.Prefix.Length..(s.Length - f.Suffix.Length)];
+            if (mid.StartsWith('~') || mid.StartsWith('^'))
+            {
+                return Text.Quote(mid); // a bare leading '~' or '^' reads as null or ditto (spec 2.3 rule 7.2)
+            }
+            return Text.WriteRawString(mid, inWrap);
         }
         if (v is double x && f.TrimIntegral && !double.IsInfinity(x) && Numbers.WholeUnder1e15(x) && !(x == 0 && double.IsNegative(x)))
         {
@@ -848,7 +853,7 @@ internal sealed class Readable
                 {
                     return Numbers.Int((long)d);
                 }
-                return Numbers.DropLeadingZero(Numbers.JavaDouble(d));
+                return Numbers.JavaDouble(d); // a fraction keeps its leading zero: 0.5 reads as a number (spec 2.3 rule 7.4)
         }
         var s = (string)v;
         var bare = s.Length > 0 && s is not ("~" or "true" or "false") && !NumberToken.IsMatch(s) && s[0] != '{' && s[0] != '[';

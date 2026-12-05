@@ -13,6 +13,7 @@ public class RandomRoundTripTests
         "a b", "ORD-0001", "SKU-100", "x,y", "é", "東京", "١٢٣", "😀", "\u0000", "\u001f", "\"quoted\"", "a\\b", "@id",
         "$ref", "=x", "x=", "-", ".", "e", "1e", "1.", "[a]", "{a:1}", "(x)", "a;b", "line\nbreak", "tab\there",
         "2026-11-01T08:05:51Z", "2026-11-01T08:05:51.123Z", "user_77", " x", "𝐀1", "\r\n",
+        "﻿x", "!JDOGO/2 @doc", "ORD-~1", "ORD-^", "ORD-^x", // spec 2.3.1 rules 7.2 and 7.3
     };
 
     private const string Alphabet = ",;[]{}()\"\\\n\r\t~^@$+=:?#|/' abcXYZ019-_.é東😀";
@@ -192,12 +193,58 @@ public class RandomRoundTripTests
                 {
                     continue; // nested deeper than MaxDepth after 1.x reading
                 }
-                if (!JDogoCodec.ValueEquals(got, JDogoCodec.Decode(written)))
+                if (!SameAsDoubles(got, JDogoCodec.Decode(written)))
                 {
-                    failures.Add($"{JDogoCodec.ToJson(mutated)} read as {JDogoCodec.ToJson(got)}, written as {JDogoCodec.ToJson(written)}");
+                    failures.Add($"{FirstDifference(got, JDogoCodec.Decode(written), "$")}\n{JDogoCodec.ToJson(mutated)} read as {JDogoCodec.ToJson(got)}, written as {JDogoCodec.ToJson(written)}");
                 }
             }
         }
         Assert.True(failures.Count == 0, $"{failures.Count} failures:\n" + string.Join("\n\n", failures.Take(5)));
+    }
+
+    // Where two values first differ, with each side's .NET type.
+    private static string FirstDifference(object? a, object? b, string path)
+    {
+        if (a is List<object?> x && b is List<object?> y && x.Count == y.Count)
+        {
+            for (var i = 0; i < x.Count; i++)
+            {
+                if (!JDogoCodec.ValueEquals(x[i], y[i]))
+                {
+                    return FirstDifference(x[i], y[i], $"{path}[{i}]");
+                }
+            }
+        }
+        if (a is JDogoObject o && b is JDogoObject p && o.Keys.SequenceEqual(p.Keys))
+        {
+            foreach (var k in o.Keys)
+            {
+                if (!JDogoCodec.ValueEquals(o[k], p[k]))
+                {
+                    return FirstDifference(o[k], p[k], $"{path}.{JDogoCodec.ToJson(k)}");
+                }
+            }
+        }
+        return $"{path}: {JDogoCodec.ToJson(a)} ({a?.GetType().Name}) became {JDogoCodec.ToJson(b)} ({b?.GetType().Name})";
+    }
+
+    // ValueEquals, except that a double and an integer compare as doubles. A whole double of 1e15 or more is
+    // written with its shortest digits and reads back as the equal integer (known, as in the other SDKs' fuzz
+    // tests), and that integer can differ from the double's exact binary value.
+    private static bool SameAsDoubles(object? a, object? b)
+    {
+        switch (a)
+        {
+            case List<object?> x:
+                return b is List<object?> y && x.Count == y.Count && x.Zip(y).All(p => SameAsDoubles(p.First, p.Second));
+            case JDogoObject o:
+                return b is JDogoObject p && o.Keys.SequenceEqual(p.Keys) && o.Keys.All(k => SameAsDoubles(o[k], p[k]));
+            case double d when b is long or BigInteger:
+                return d == (double)(b is long l ? l : (BigInteger)b);
+            case long or BigInteger when b is double e:
+                return e == (double)(a is long m ? m : (BigInteger)a);
+            default:
+                return JDogoCodec.ValueEquals(a, b);
+        }
     }
 }

@@ -290,6 +290,45 @@ public class ConformanceTests
         AssertNone(failures);
     }
 
+    // Spec 2.3.1 section 7: each value written by the named writer gives the expected bytes and reads back with the
+    // default reader as the same value; each decode text reads as expected.
+    [Fact]
+    public void RoundTripVectors()
+    {
+        var f = Fixture("round_trip_vectors.json");
+        var encode = Cases(f, "encode");
+        var decode = Cases(f, "decode");
+        Assert.True(encode.Count >= 13 && decode.Count >= 3, $"{encode.Count} encode, {decode.Count} decode cases");
+        var failures = new List<string>();
+        foreach (var c in encode)
+        {
+            var name = Str(c, "name");
+            var value = Get(c, "value");
+            var mode = Str(c, "mode");
+            var got = mode switch
+            {
+                "compact" => JDogoCodec.Encode(value),
+                "readable" => JDogoCodec.EncodeReadable(value),
+                "value" => JDogoCodec.EncodeValue(value),
+                _ => throw new InvalidOperationException($"{name}: unknown mode {mode}"),
+            };
+            CheckBytes(failures, $"{name} ({mode})", Str(c, "expected"), got);
+            try
+            {
+                CheckEqual(failures, name + " (read back)", value, JDogoCodec.Read(got));
+            }
+            catch (JDogoException e)
+            {
+                failures.Add($"{name} (read back): {e.Message}");
+            }
+        }
+        foreach (var c in decode)
+        {
+            ExpectRead(failures, c, false);
+        }
+        AssertNone(failures);
+    }
+
     // The shared reader edge cases (spec fixtures/read_edge_cases.json: 1.x text, escapes, every document kind,
     // CRLF, malformed input), then testdata/read_edge_cases_extra.json: cases where the spec leaves the result open
     // and this SDK reads as Python and TypeScript do (typed text, 1.x details, 1e-400).
