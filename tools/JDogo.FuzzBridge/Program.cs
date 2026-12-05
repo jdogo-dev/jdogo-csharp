@@ -60,18 +60,18 @@ static (bool Ok, string? Field, string? Value, string? Error, string? ErrorType)
         {
             case "encode" or "timeencode" or "typedencode" or "reencode":
                 {
-                    var v = mode == "reencode" ? JDogoCodec.Decode(item) : JDogoCodec.FromJson(item);
+                    var v = mode == "reencode" ? JDogoCodec.Decode(item, new DecodeOptions { DocumentOnly = true }) : JDogoCodec.FromJson(item);
                     var text = mode switch
                     {
                         "timeencode" => JDogoCodec.Encode(v, new EncodeOptions { TimeDeltas = true }),
-                        "typedencode" => JDogoCodec.EncodeTyped(v),
+                        "typedencode" => JDogoCodec.Encode(v, new EncodeOptions { Mode = JDogoMode.Typed }),
                         _ => JDogoCodec.Encode(v),
                     };
                     return (true, "text", text, null, null);
                 }
             case "decode" or "typeddecode" or "legacydecode":
                 {
-                    var v = mode == "decode" ? JDogoCodec.Decode(item) : JDogoCodec.Read(item);
+                    var v = JDogoCodec.Decode(item, new DecodeOptions { DocumentOnly = mode == "decode" }); // "decode": the document reader, as in the other bridges
                     return (true, "json", JDogoCodec.ToJson(v), null, null);
                 }
         }
