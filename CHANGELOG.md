@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Spec 2.3.1 (round trips), in step with Java and the other SDKs: every value now reads back as written.
+
+- Rule 7.1: in an `@:` record line, a `{...}` or `[...]` field ends at its bracket, so the space after it starts the next `name=value` field (it was read as part of the value, or refused).
+- Rule 7.2: the readable writer quotes an affix column's middle that starts with `~` or `^`, which would read as null or a ditto mark.
+- Rule 7.3: at the top level, a string that starts with U+FEFF or `!JDOGO/` is quoted, like one that starts with `@` (readers drop a byte-order mark and take `!JDOGO/` as typed text).
+- Rule 7.4: record lines write a fraction with its leading zero (`0.5`, `-0.25`), so it reads back as a number, not text.
+- Tests read the new shared `round_trip_vectors.json`; the spec submodule moves to jdogo-spec 7c1e39e.
+
 ## v2.4.0 (unreleased)
 
 First release, in step with JDogo 2.4.0 for Python, TypeScript, Go, Dart and Swift and 2.4.1 for Java.

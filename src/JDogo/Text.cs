@@ -69,7 +69,9 @@ internal static class Text
         {
             return true;
         }
-        if (top && s[0] == '@')
+        // At the top level, text a reader would take for something else (spec 2.3 rule 7.3): a document header, a
+        // byte-order mark (every reader drops it) or the typed marker.
+        if (top && (s[0] is '@' or '\uFEFF' || s.StartsWith("!JDOGO/", StringComparison.Ordinal)))
         {
             return true;
         }
