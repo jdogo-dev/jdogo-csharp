@@ -69,7 +69,17 @@ internal static class Values
             case Half h:
                 return double.Parse(h.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             case decimal m:
-                return NumberValue(m.ToString(CultureInfo.InvariantCulture));
+                {
+                    // JDogo numbers are doubles, as in JSON. A decimal a double holds exactly is written as before;
+                    // any other one (12345678901234567.891m, 0.1m + 0.2m is fine) would be rounded silently, so it is
+                    // refused: convert it to a string, or to double if rounding is acceptable.
+                    var n = NumberValue(m.ToString(CultureInfo.InvariantCulture));
+                    if (n is double d && (!decimal.TryParse(d.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var back) || back != m))
+                    {
+                        throw new ArgumentException($"JDogo cannot encode the decimal {m.ToString(CultureInfo.InvariantCulture)} exactly: a JDogo number is a double, which would round it. Convert it to a string, or to double if rounding is acceptable.", nameof(v));
+                    }
+                    return n;
+                }
             case char c:
                 return c.ToString();
             case JsonElement e:
