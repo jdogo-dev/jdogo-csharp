@@ -15,12 +15,35 @@ internal sealed class Decoder
     private int _depth;
     private readonly int _maxDepth;
     private readonly int _maxCollection;
+    private readonly long _maxExpansion;
+    private long _expansion;
 
-    private Decoder(string s, int maxDepth, int maxCollection)
+    private Decoder(string s, int maxDepth, int maxCollection, long maxExpansion)
     {
         _s = s;
         _maxDepth = maxDepth;
         _maxCollection = maxCollection;
+        _maxExpansion = maxExpansion;
+    }
+
+    // Counts a copied value (spec 2.3.2 rule 8.1) and fails past the expansion limit (rule 8.2).
+    private void Copy(int size)
+    {
+        _expansion += size;
+        if (_expansion > _maxExpansion)
+        {
+            throw new JDogoLimitException($"Maximum expansion exceeded: more than {_maxExpansion} characters copied by constants, dictionaries, prefixes, suffixes and '^' cells");
+        }
+    }
+
+    // The length of s[start..end) without the spaces and tabs at its end (rule 8.1: text as written).
+    private static int WrittenSize(string s, int start, int end)
+    {
+        while (end > start && s[end - 1] is ' ' or '\t')
+        {
+            end--;
+        }
+        return end - start;
     }
 
     private bool Eof => _p >= _s.Length;
@@ -405,11 +428,15 @@ internal sealed class Decoder
             case '=':
                 {
                     _p++;
-                    var v = ParseValue(false, false);
+                    SkipWs(false);
+                    var start = _p;
+                    var v = ParseValueRaw(false);
                     if (v == Absent)
                     {
                         throw Fail("empty constant");
                     }
+                    f.ConstSize = WrittenSize(_s, start, _p);
+                    SkipWs(false);
                     f.Kind = Kind.Const;
                     f.ConstVal = v;
                     break;
@@ -418,10 +445,13 @@ internal sealed class Decoder
                 _p++;
                 f.Kind = Kind.Dict;
                 f.Dict = new List<string>();
+                f.DictSizes = new List<int>();
                 while (true)
                 {
                     // Read like Java's readRaw: up to , ] } ; or the line end; ':' and brackets are text.
+                    var start = _p;
                     f.Dict.Add(At('"') ? ParseQuoted() : ParseValueToken(false));
+                    f.DictSizes.Add(WrittenSize(_s, start, _p));
                     if (!At(';'))
                     {
                         break;
@@ -477,7 +507,9 @@ internal sealed class Decoder
             string val;
             if (At('"'))
             {
+                var qStart = _p;
                 val = ParseQuoted();
+                f.AffixSize += _p - qStart;
             }
             else
             {
@@ -487,6 +519,7 @@ internal sealed class Decoder
                     _p++;
                 }
                 val = TrimSpaceTab(Slice(start, _p));
+                f.AffixSize += val.Length;
             }
             if (mod == '^')
             {
@@ -510,6 +543,7 @@ internal sealed class Decoder
         {
             if (f.Kind == Kind.Const)
             {
+                Copy(f.ConstSize);
                 target.Set(f.Name, CopyValue(f.ConstVal)); // each row gets its own copy of a list or object
                 continue;
             }
@@ -636,6 +670,7 @@ internal sealed class Decoder
                     {
                         throw Fail($"dictionary index out of range: \"{tok}\""); // an error, not a value, as in Java
                     }
+                    Copy(f.DictSizes![idx]);
                     return f.Dict[idx];
                 }
             case Kind.Affix:
@@ -645,6 +680,7 @@ internal sealed class Decoder
                         _p++;
                         return null;
                     }
+                    Copy(f.AffixSize);
                     if (f.Delta)
                     {
                         return f.Prefix + Numbers.Int(RunningValue(f, inWrap)) + f.Suffix;
@@ -673,13 +709,16 @@ internal sealed class Decoder
             if (q >= _s.Length || _s[q] is ',' or ']' or '}' or ';' or '\n' or '\r')
             {
                 _p++;
+                Copy(f.PrevSize);
                 return CopyValue(f.PrevVal);
             }
         }
+        var cellStart = _p;
         var v = ParseValueRaw(inWrap); // ParseFields has skipped the spaces before the cell
         if (v != Absent)
         {
             f.PrevVal = v;
+            f.PrevSize = WrittenSize(_s, cellStart, _p);
             SkipWs(false);
         }
         return v;
@@ -861,7 +900,7 @@ internal sealed class Decoder
 
     // ------------------------------------------------------------------ documents
 
-    internal static object? DecodeDocument(string text, int maxDepth, int maxCollection)
+    internal static object? DecodeDocument(string text, int maxDepth, int maxCollection, long maxExpansion = JDogoCodec.MaxExpansion)
     {
         if (text.StartsWith('﻿'))
         {
@@ -872,7 +911,7 @@ internal sealed class Decoder
         {
             return null; // empty or whitespace-only text reads as null
         }
-        var c = new Decoder(s, maxDepth, maxCollection);
+        var c = new Decoder(s, maxDepth, maxCollection, maxExpansion);
         try
         {
             return c.Document();

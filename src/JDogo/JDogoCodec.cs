@@ -49,6 +49,12 @@ public sealed record DecodeOptions
     public int MaxCollection { get; init; } = JDogoCodec.MaxCollection;
 
     /// <summary>
+    /// How many characters a document may copy through column constants, dictionaries, prefixes, suffixes and
+    /// <c>^</c> cells (default 50,000,000; spec 2.3.2 section 8).
+    /// </summary>
+    public long MaxExpansion { get; init; } = JDogoCodec.MaxExpansion;
+
+    /// <summary>
     /// Read compact and readable documents and JSON only, as <see cref="JDogoCodec.Decode"/> did in 2.x: typed
     /// and 1.x text throw <see cref="JDogoSyntaxException"/>. For input that must be a document.
     /// </summary>
@@ -57,7 +63,7 @@ public sealed record DecodeOptions
 
 /// <summary>
 /// Reads and writes JDogo, a compact, lossless text format for JSON-like data, aimed at LLM prompts and APIs.
-/// Implements JDogo spec 2.3.1 and writes the same bytes as the Java, Python, TypeScript, Go, Dart and Swift SDKs
+/// Implements JDogo spec 2.3.2 and writes the same bytes as the Java, Python, TypeScript, Go, Dart and Swift SDKs
 /// on every shared conformance vector.
 /// </summary>
 /// <remarks>
@@ -71,7 +77,7 @@ public sealed record DecodeOptions
 public static class JDogoCodec
 {
     /// <summary>The JDogo specification this library implements.</summary>
-    public const string SpecVersion = "2.3.1";
+    public const string SpecVersion = "2.3.2";
 
     /// <summary>
     /// The default nesting limit of the readers, the same in every SDK. The encoders refuse values nested deeper,
@@ -81,6 +87,9 @@ public static class JDogoCodec
 
     /// <summary>The default limit on the items of one list or table, the same in every SDK.</summary>
     public const int MaxCollection = 100_000;
+
+    /// <summary>The default expansion limit (spec 2.3.2 section 8).</summary>
+    public const long MaxExpansion = 50_000_000;
 
     // ------------------------------------------------------------------ writing
 
@@ -161,22 +170,22 @@ public static class JDogoCodec
         options ??= DefaultDecode;
         if (options.DocumentOnly)
         {
-            return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection);
+            return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection, options.MaxExpansion);
         }
         if (text.StartsWith('\uFEFF'))
         {
             text = text[1..];
         }
-        var legacy = new Legacy(options.MaxDepth, options.MaxCollection);
+        var legacy = new Legacy(options.MaxDepth, options.MaxCollection, options.MaxExpansion);
         if (text.Trim().StartsWith("!JDOGO/2", StringComparison.Ordinal))
         {
             return legacy.DecodeTyped(text);
         }
         try
         {
-            return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection);
+            return Decoder.DecodeDocument(text, options.MaxDepth, options.MaxCollection, options.MaxExpansion);
         }
-        catch (JDogoException) when (Legacy.LooksV1(text))
+        catch (JDogoSyntaxException) when (Legacy.LooksV1(text)) // a limit is the answer, not a sign of 1.x text
         {
             return legacy.DecodeV1(text);
         }
