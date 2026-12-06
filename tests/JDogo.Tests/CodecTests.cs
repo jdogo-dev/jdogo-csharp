@@ -334,6 +334,6 @@ public class CodecTests
         Assert.Equal("[]", JDogoCodec.ToJson(JDogoCodec.FromJson("[ ]")));
         Assert.Throws<FormatException>(() => JDogoCodec.FromJson(new string('[', 1002) + new string(']', 1002)));
         Assert.Throws<FormatException>(() => JDogoCodec.FromJson("1e999"));
-        Assert.Equal("2.3.1", JDogoCodec.SpecVersion);
+        Assert.Equal("2.3.2", JDogoCodec.SpecVersion);
     }
 }

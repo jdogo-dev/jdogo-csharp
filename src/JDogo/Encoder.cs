@@ -36,6 +36,13 @@ internal sealed class Field
     internal bool HasPrev;
     internal object? PrevVal;
 
+    // Copy sizes (spec 2.3.2 rule 8.1): the text as written of the constant, each dictionary entry, the prefix plus
+    // suffix, and the cell that a '^' repeats.
+    internal int ConstSize;
+    internal List<int>? DictSizes;
+    internal int AffixSize;
+    internal int PrevSize;
+
     internal Field(string name) => Name = name;
 
     internal void Reset()
@@ -43,6 +50,7 @@ internal sealed class Field
         Prev = 0;
         HasPrev = false;
         PrevVal = null;
+        PrevSize = 0;
     }
 
     // The difference from the previous running value (the value itself on the first row).

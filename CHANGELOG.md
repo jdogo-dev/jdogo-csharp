@@ -1,5 +1,13 @@
 # Changelog
 
+
+## v3.0.1 (2026-12-06)
+
+Spec 2.3.2. No output changes for any value that encoded correctly in 3.0.0.
+
+- **Security: expansion limit (spec 2.3.2 section 8).** Column constants, dictionary entries, prefixes, suffixes and `^` cells let a short document stand for far more data: 0.3 MB could read as 10 GB, and each repeated list or object was copied. `Decode` now counts what these copy and throws `JDogoLimitException` past 50,000,000 characters (`DecodeOptions.MaxExpansion`, `JDogoCodec.MaxExpansion`).
+- **Decimals are never rounded silently.** A `decimal` that a double holds exactly is written as before; any other (`12345678901234567.891m`) throws `ArgumentException` instead of being written as `12345678901234568`. Convert it to a string, or to `double` if rounding is acceptable.
+- A limit error is no longer retried as 1.x text.
 ## v3.0.0 (2026-12-05)
 
 The first release, with the 3.0 names that every JDogo SDK shares. It implements spec 2.3.1 and writes the same bytes as the Java, Python, TypeScript, Go, Dart, Swift and Rust SDKs.
