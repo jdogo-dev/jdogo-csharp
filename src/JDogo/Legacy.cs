@@ -17,11 +17,13 @@ internal sealed class Legacy
 
     private readonly int _maxDepth;
     private readonly int _maxCollection;
+    private readonly long _maxExpansion;
 
-    internal Legacy(int maxDepth, int maxCollection)
+    internal Legacy(int maxDepth, int maxCollection, long maxExpansion = JDogoCodec.MaxExpansion)
     {
         _maxDepth = maxDepth;
         _maxCollection = maxCollection;
+        _maxExpansion = maxExpansion;
     }
 
     // A marker only the 1.x format writes: a '@' header with '|'-separated rows, a {key=value} object, or the
@@ -84,7 +86,7 @@ internal sealed class Legacy
         {
             try
             {
-                return Decoder.DecodeDocument(s, _maxDepth, _maxCollection);
+                return Decoder.DecodeDocument(s, _maxDepth, _maxCollection, _maxExpansion);
             }
             catch (JDogoException)
             {
@@ -280,7 +282,7 @@ internal sealed class Legacy
         {
             if (text.StartsWith(marker, StringComparison.Ordinal))
             {
-                return Decoder.DecodeDocument(text[marker.Length..], _maxDepth, _maxCollection);
+                return Decoder.DecodeDocument(text[marker.Length..], _maxDepth, _maxCollection, _maxExpansion);
             }
         }
         var s = text.Trim();
