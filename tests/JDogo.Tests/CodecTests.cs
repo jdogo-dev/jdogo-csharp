@@ -12,6 +12,26 @@ public class CodecTests
 
     private static List<object?> L(params object?[] items) => items.ToList();
 
+    // Runs action on a new thread with a 1 MB stack and returns what it threw, or null.
+    private static Exception? OnSmallStack(Action action)
+    {
+        Exception? thrown = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                thrown = e;
+            }
+        }, 1024 * 1024);
+        thread.Start();
+        thread.Join();
+        return thrown;
+    }
+
     private sealed record Item(string Sku, int Qty, float Price);
 
     private sealed record Order(int Id, List<Item> Items);
@@ -180,7 +200,9 @@ public class CodecTests
         Assert.Throws<JDogoLimitException>(() => JDogoCodec.Decode("@a\n1\n2\n3", new DecodeOptions { MaxCollection = 2 }));
         Assert.Throws<JDogoLimitException>(() => JDogoCodec.Decode("[[1]]", new DecodeOptions { MaxDepth = 1 }));
         Assert.Throws<JDogoLimitException>(() => JDogoCodec.Read("@nulls[5]", new DecodeOptions { MaxCollection = 2 }));
-        Assert.Throws<JDogoLimitException>(() => JDogoCodec.Decode(new string('[', 100_000), new DecodeOptions { MaxDepth = int.MaxValue }));
+        // With no depth limit, a full stack must still end as a limit error, not a crash. The decode runs on a thread
+        // with a 1 MB stack: on a bigger stack 100,000 levels can fit, and the text then fails as unclosed instead.
+        Assert.IsType<JDogoLimitException>(OnSmallStack(() => JDogoCodec.Decode(new string('[', 100_000), new DecodeOptions { MaxDepth = int.MaxValue })));
         object? deep = "x";
         for (var i = 0; i < 65; i++)
         {
