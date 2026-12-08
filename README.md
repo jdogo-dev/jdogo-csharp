@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.nuget.org/packages/JDogo"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/nuget.svg" alt="NuGet v3.0.1"></a>
+  <a href="https://www.nuget.org/packages/JDogo"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/nuget.svg" alt="NuGet v3.0.2"></a>
   <a href="https://dotnet.microsoft.com"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/dotnet-ver.svg" alt=".NET 8.0+"></a>
   <a href="https://github.com/jdogo-dev/jdogo-spec"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/spec.svg" alt="Spec 2.3.2"></a>
   <a href="https://www.apache.org/licenses/LICENSE-2.0"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/license.svg" alt="Apache-2.0"></a>
