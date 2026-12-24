@@ -129,7 +129,7 @@ public class ComputeTests
         }
         Assert.True(failures.Count == 0, $"{failures.Count} of {n} compute vectors failed:\n" + string.Join("\n", failures));
         Assert.Equal(vectors.Count, n);
-        Assert.True(n >= 210, $"expected 210+ compute vectors, got {n}");
+        Assert.True(n >= 218, $"expected 218+ compute vectors, got {n}");
     }
 
     [Fact]
@@ -220,6 +220,25 @@ public class ComputeTests
 
         Assert.False(JDogoCompute.Run("count", "not rows").Ok);
         Assert.False(JDogoCompute.Run(null, new List<object?>()).Ok);
+    }
+
+    [Fact]
+    public void GroupScoresAndVerifyUseExactTotals()
+    {
+        var rows = new List<Dictionary<string, object?>>
+        {
+            new() { ["team"] = "A", ["v"] = 100000000000000L },
+            new() { ["team"] = "A", ["v"] = 0.001 },
+            new() { ["team"] = "A", ["v"] = -100000000000000L },
+            new() { ["team"] = "B", ["v"] = 0.0005 },
+        };
+        Assert.Equal("A", JDogoCompute.Run("top group by team with sum(v)", rows).Value);
+        Assert.Equal("A", JDogoCompute.Run("bottom group by team with avg(v)", rows).Value);
+        const string expr = "sum(v) where team = \"A\"";
+        Assert.Equal(0.001, JDogoCompute.Run(expr, rows).Value);
+        Assert.Equal("passed", JDogoCompute.Verify(expr, rows, 0.001));
+        Assert.StartsWith("mismatch", JDogoCompute.Verify(expr, rows, 0L), StringComparison.Ordinal);
+        Assert.Equal("passed", JDogoCompute.Verify("avg(v) where team = \"A\"", rows, 0.0003333333333333333));
     }
 
     [Fact]
