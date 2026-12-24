@@ -2049,9 +2049,18 @@ public static class JDogoCompute
         return stripped.Length == 0 ? q : stripped;
     }
 
-    /// <summary>The compute prompt: <see cref="ComputeInstruction"/>, the schema card of the rows, and the question.</summary>
-    public static string FormatComputePrompt(string? question, object? data) =>
-        ComputeInstruction + "\n\nSchema:\n" + SchemaCard(data) + "\n\nQuestion: " + QuestionForCompute(question);
+    /// <summary>
+    /// The compute prompt: <see cref="ComputeInstruction"/>, the schema card of the rows (or with
+    /// <see cref="ComputeView.Full"/>, the data itself as readable JDogo), and the question. Byte for byte the text
+    /// of Python's format_compute_prompt and TypeScript's and Java's formatComputePrompt with the same view.
+    /// </summary>
+    public static string FormatComputePrompt(string? question, object? data, ComputeView view = ComputeView.Schema) =>
+        view switch
+        {
+            ComputeView.Schema => ComputeInstruction + "\n\nSchema:\n" + SchemaCard(data) + "\n\nQuestion: " + QuestionForCompute(question),
+            ComputeView.Full => ComputeInstruction + "\n\n" + FullView.DataBlock(data) + "\n\nQuestion: " + QuestionForCompute(question),
+            _ => throw new ArgumentOutOfRangeException(nameof(view), view, "Unknown view. Expected Schema or Full."),
+        };
 
     /// <summary>The routing prompt: <see cref="ComputeRoutingInstruction"/>, the schema card, and the question.</summary>
     public static string FormatRoutingPrompt(string? question, object? data) =>

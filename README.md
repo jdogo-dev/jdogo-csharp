@@ -109,6 +109,8 @@ ComputeResult result = JDogoCompute.Run(expr, rows);  // result.Ok, result.Value
 string check = JDogoCompute.Verify(expr, rows, result.Value); // "passed", "mismatch: ...", "not checked: ..."
 ```
 
+`JDogoCompute.FormatComputePrompt(question, rows, ComputeView.Full)` puts the rows themselves in the prompt, as readable JDogo, instead of the schema card: more input tokens, but the model sees the values.
+
 Full API & examples: **[jdogo.dev/docs/sdk/csharp](https://jdogo.dev/docs/sdk/csharp)**.
 
 ---
