@@ -359,3 +359,19 @@ public class CodecTests
         Assert.Equal("2.3.2", JDogoCodec.SpecVersion);
     }
 }
+
+public class BigValueTests
+{
+    [Fact]
+    public void IntegersThatFitALongAreLongs()
+    {
+        // `cond ? (long)x : x` typed the whole expression as BigInteger, so a small BigInteger, Int128 or UInt128 stayed
+        // a BigInteger instead of the one representation a fitting integer has (a long).
+        Assert.IsType<long>(Values.BigValue(new BigInteger(5)));
+        Assert.IsType<long>(Values.Normalize(new BigInteger(-7), 0, 100));
+        Assert.IsType<long>(Values.Normalize((Int128)42, 0, 100));
+        Assert.IsType<long>(Values.Normalize((UInt128)42, 0, 100));
+        Assert.IsType<BigInteger>(Values.BigValue(BigInteger.Pow(10, 20)));
+        Assert.Equal(5L, Values.BigValue(new BigInteger(5)));
+    }
+}
