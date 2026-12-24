@@ -97,13 +97,25 @@ var readable = JDogoCodec.Encode(events, new EncodeOptions { Mode = JDogoMode.Re
 var value = JDogoCodec.Decode(untrusted, new DecodeOptions { MaxExpansion = 50_000_000 });
 ```
 
+## Compute: exact answers from a model's expression
+
+A model reads a short schema card instead of every row, answers with a one-line expression, and `JDogoCompute` evaluates it over the rows. Sums are exact (`0.1 + 0.2` is `0.3`, whole totals past 2^53 keep every digit), and `Verify` recounts the answer with a second, independent evaluator. Model text is parsed, never executed.
+
+```csharp
+var rows = JDogoCodec.FromJson(ordersJson);
+string prompt = JDogoCompute.FormatComputePrompt("How many orders shipped?", rows); // send to your model
+string? expr = JDogoCompute.ParseAnswer(modelReply);  // e.g. count where status = "SHIPPED"
+ComputeResult result = JDogoCompute.Run(expr, rows);  // result.Ok, result.Value, result.Error
+string check = JDogoCompute.Verify(expr, rows, result.Value); // "passed", "mismatch: ...", "not checked: ..."
+```
+
 Full API & examples: **[jdogo.dev/docs/sdk/csharp](https://jdogo.dev/docs/sdk/csharp)**.
 
 ---
 
 ## Not in this release
 
-This package is the codec. The AI helpers of the other SDKs (`ask()` and compute, the prompt builder and its instructions, the optimizer, MCP, context sync), the streaming reader and writer, and writing JDogo 1.x text are not included.
+This package is the codec plus compute (`JDogoCompute`). The other AI helpers of the other SDKs (`ask()` with its model client, the prompt builder, the optimizer, MCP, context sync), the streaming reader and writer, and writing JDogo 1.x text are not included. Without `ask()`, compute is its own API: you send the prompt to your model yourself.
 
 <details>
 <summary><strong>Values and type mapping</strong></summary>

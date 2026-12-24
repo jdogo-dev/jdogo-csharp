@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Compute (`JDogoCompute`)**, ported from the Python, TypeScript and Java SDKs. A model answers a question with a one-line expression (`count where status = "SHIPPED"`, `sum(total)`, `avg(x)`, `min`/`max` (also over text and timestamps), `median`, `count distinct(col)`, `top`/`bottom`/`rank group by ... with count|sum|avg`, `having`, `ratio(...)`, `percent(...)`, nested fields and list items), and `Run` evaluates it over the rows; model text is parsed, never executed. `Run` never throws: it returns a `ComputeResult` with `Ok`, `Value` or `Error`, `MatchedRows`, and on request `RowRefs` (row IDs, or else indexes, up to 1,000).
+- **Exact sums.** `sum` adds each value as the decimal it is written as, so `0.1 + 0.2` is `0.3` and whole totals past 2^53 (or past the double range) keep every digit. The value is a `double` when a double holds the total exactly, else a `long` or `BigInteger` for a whole total, else the decimal digits as a string. `avg` divides the exact total and rounds once; `median` takes the midpoint without overflow. NaN or an infinity in an aggregate is an error that says "out of range".
+- **Independent check.** `Verify(expr, data, value)` recounts with a second, simpler evaluator and returns `passed`, `mismatch: ...` or `not checked: <reason>` (nested paths, list fields, group-by, mixed types). Whole sums are recounted exactly, so a rounded total is a mismatch.
+- `SchemaCard`, `FormatComputePrompt`, `FormatRoutingPrompt`, `ParseAnswer`, `QuestionForCompute`, `IsNeedRows`, `IsGroupByQuery`, and the `ComputeInstruction` and `ComputeRoutingInstruction` text, byte for byte the same as in the other SDKs. The C# SDK has no `ask()` or model client, so compute is its own API: send the prompt to your model, then parse, run and verify its answer.
+- Tests run all 210 shared compute vectors (`spec/fixtures/compute_vectors.json`) and both instructions; the spec submodule moves to jdogo-spec `abe7adc`.
+
 
 ## v3.0.2 (2026-12-08)
 
