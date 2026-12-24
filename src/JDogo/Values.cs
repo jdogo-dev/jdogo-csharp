@@ -157,7 +157,7 @@ internal static class Values
 
     // An integer that fits is a long, so every integer has one representation.
     internal static object BigValue(BigInteger x) =>
-        x >= long.MinValue && x <= long.MaxValue ? (long)x : x;
+        x >= long.MinValue && x <= long.MaxValue ? (object)(long)x : x;
 
     // A JSON number: an integer of any size, or a double.
     internal static object NumberValue(string tok)
