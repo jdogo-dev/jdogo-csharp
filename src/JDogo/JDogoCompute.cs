@@ -1612,7 +1612,7 @@ public static class JDogoCompute
             }
             else
             {
-                var vals = new List<double>();
+                var vals = new List<object>();
                 foreach (var r in gRows)
                 {
                     foreach (var v in CollectAggregateValues(r, g.Agg.Path!, cond))
@@ -1625,21 +1625,27 @@ public static class JDogoCompute
                         {
                             return ComputeResult.Failure($"Non-numeric value in {g.Agg.Name}: {Fmt(v)}");
                         }
-                        vals.Add(ToDouble(v));
+                        vals.Add(v);
                     }
                 }
                 if (vals.Count == 0)
                 {
                     score = g.Agg.Name == "sum" ? 0.0 : null;
                 }
-                else
+                else if (vals.Any(IsNonFinite))
                 {
                     var s = 0.0;
-                    foreach (var d in vals)
+                    foreach (var v in vals)
                     {
-                        s += d;
+                        s += ToDouble(v);
                     }
                     score = g.Agg.Name == "sum" ? s : s / vals.Count;
+                }
+                else
+                {
+                    // the exact total, rounded once: groups rank by the totals they report
+                    var total = AsWritten(vals);
+                    score = g.Agg.Name == "sum" ? total.ToDouble() : total.DivideToDouble(vals.Count);
                 }
             }
             if (score is double sc)
@@ -1661,10 +1667,10 @@ public static class JDogoCompute
         {
             var sign = isTop ? -1.0 : 1.0;
             var ordered = scores.OrderBy(x => sign * x.Score).ThenBy(x => x.Idx).ToList();
-            if (ordered.Count > n && Math.Abs(ordered[n - 1].Score - ordered[n].Score) < 1e-9)
+            if (ordered.Count > n && ordered[n - 1].Score == ordered[n].Score)
             {
                 var cut = ordered[n - 1].Score;
-                var names = string.Join(", ", ordered.Where(x => Math.Abs(x.Score - cut) < 1e-9).Select(x => Fmt(x.Key)));
+                var names = string.Join(", ", ordered.Where(x => x.Score == cut).Select(x => Fmt(x.Key)));
                 return ComputeResult.Failure($"Tie at position {n} between groups: {names}");
             }
             return ok(ordered.Take(n).Select(gs => (object?)gs.Key).ToList());
@@ -1675,7 +1681,7 @@ public static class JDogoCompute
         }
         var sorted = isTop ? scores.OrderByDescending(x => x.Score).ToList() : scores.OrderBy(x => x.Score).ToList();
         var win = sorted[0].Score;
-        var tied = sorted.Where(x => Math.Abs(x.Score - win) < 1e-9).OrderBy(x => x.Idx).ToList();
+        var tied = sorted.Where(x => x.Score == win).OrderBy(x => x.Idx).ToList();
         if (tied.Count > 1)
         {
             return ComputeResult.Failure("Tie between groups: " + string.Join(", ", tied.Select(x => Fmt(x.Key))));
@@ -2335,7 +2341,7 @@ public static class JDogoCompute
         }
         if (agg.Name == "sum")
         {
-            return nums.Sum();
+            return DecimalTotalAsWritten(values) ?? nums.Sum();
         }
         if (nums.Length == 0)
         {
@@ -2344,7 +2350,14 @@ public static class JDogoCompute
         switch (agg.Name)
         {
             case "avg":
-                return nums.Select(x => x / nums.Length).Sum(); // divide first: no overflow
+                {
+                    var exact = DecimalTotalAsWritten(values);
+                    if (exact is double t && double.IsFinite(t))
+                    {
+                        return t / nums.Length;
+                    }
+                    return nums.Select(x => x / nums.Length).Sum(); // divide first: no overflow
+                }
             case "min":
                 return nums.Min();
             case "max":
@@ -2359,6 +2372,53 @@ public static class JDogoCompute
             default:
                 throw new NotCheckable(agg.Name);
         }
+    }
+
+    private static readonly Regex WrittenNumber = new(
+        @"^(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?\z", RegexOptions.CultureInvariant);
+
+    // The decimal total of numbers as written (1e14 + 0.001 - 1e14 is 0.001), rounded once to a double; null when a
+    // value is too small to scale (more than 40 decimal places). Kept apart from Run's exact sum.
+    private static double? DecimalTotalAsWritten(List<object> values)
+    {
+        var total = BigInteger.Zero;
+        var scale = 0;
+        foreach (var v in values)
+        {
+            var text = v switch
+            {
+                double d => d.ToString("R", CultureInfo.InvariantCulture),
+                float f => f.ToString("R", CultureInfo.InvariantCulture),
+                IFormattable x => x.ToString(null, CultureInfo.InvariantCulture),
+                _ => null,
+            };
+            var m = text == null ? null : WrittenNumber.Match(text);
+            if (m == null || !m.Success)
+            {
+                return null;
+            }
+            var digits = m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value;
+            var s = m.Groups[3].Value.Length - (m.Groups[4].Success ? int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture) : 0);
+            if (s > 40)
+            {
+                return null;
+            }
+            var n = BigInteger.Parse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            if (s < 0)
+            {
+                n *= BigInteger.Pow(10, -s);
+                s = 0;
+            }
+            if (s > scale)
+            {
+                total *= BigInteger.Pow(10, s - scale);
+                scale = s;
+            }
+            total += n * BigInteger.Pow(10, scale - s);
+        }
+        return double.Parse(
+            total.ToString(CultureInfo.InvariantCulture) + "E-" + scale.ToString(CultureInfo.InvariantCulture),
+            NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     // min or max over text, recomputed independently of Run.
